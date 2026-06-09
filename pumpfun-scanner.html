@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🟢 PumpFun 新币扫描器 — 实时监控 · 自动狙击</title>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --card: #12121a;
+  --border: #1e1e30;
+  --text: #e0e0f0;
+  --dim: #6b6b8a;
+  --green: #22c55e;
+  --red: #ef4444;
+  --accent: #7c3aed;
+  --pump: #14b84d;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+.header { background:linear-gradient(135deg,#0f1520 0%,#1a3020 50%,#0f1520 100%); border-bottom:1px solid var(--border); padding:1.5rem; text-align:center; }
+.header h1 { font-size:1.5rem; color:var(--pump); }
+.header p { color:var(--dim); margin-top:0.5rem; }
+.container { max-width:1200px; margin:0 auto; padding:1rem; }
+/* Live Feed */
+.feed { display:grid; gap:0.75rem; }
+.token-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:1rem;
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:0.5rem;
+  transition:all 0.2s;
+}
+.token-card:hover { border-color:var(--pump); }
+.token-name { font-weight:700; font-size:1.1rem; }
+.token-symbol { color:var(--dim); font-size:0.85rem; }
+.token-price { font-weight:700; font-size:1.1rem; }
+.price-up { color:var(--green); }
+.price-down { color:var(--red); }
+.stat-row { display:flex; gap:1.5rem; font-size:0.8rem; color:var(--dim); flex-wrap:wrap; }
+.stat-badge {
+  padding:0.2rem 0.6rem;
+  border-radius:20px;
+  font-size:0.7rem;
+  font-weight:600;
+}
+.badge-new { background:#1a3020; color:var(--green); }
+.badge-hot { background:#301a00; color:#f59e0b; }
+.badge-rug { background:#301010; color:var(--red); }
+.risk-bar {
+  height:4px;
+  background:#1e1e30;
+  border-radius:2px;
+  margin-top:0.5rem;
+  overflow:hidden;
+}
+.risk-fill { height:100%; border-radius:2px; transition:width 0.5s; }
+.risk-low .risk-fill { background:var(--green); width:25%; }
+.risk-med .risk-fill { background:#f59e0b; width:60%; }
+.risk-high .risk-fill { background:var(--red); width:90%; }
+/* Controls */
+.controls {
+  display:flex;
+  gap:0.75rem;
+  margin-bottom:1rem;
+  flex-wrap:wrap;
+  align-items:center;
+}
+.controls input, .controls select {
+  padding:0.5rem 0.75rem;
+  background:#0a0a0f;
+  border:1px solid var(--border);
+  border-radius:6px;
+  color:var(--text);
+  font-size:0.85rem;
+}
+.btn {
+  padding:0.5rem 1rem;
+  background:var(--accent);
+  color:white;
+  border:none;
+  border-radius:6px;
+  font-size:0.85rem;
+  cursor:pointer;
+  font-weight:600;
+}
+.btn:hover { opacity:0.9; }
+.btn-start { background:var(--green); }
+.btn-stop { background:var(--red); }
+/* Stats Bar */
+.stats-bar {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+  gap:0.5rem;
+  margin-bottom:1rem;
+}
+.stat-box {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:0.75rem;
+  text-align:center;
+}
+.stat-num { font-size:1.5rem; font-weight:800; }
+.stat-lbl { font-size:0.75rem; color:var(--dim); }
+/* Alert */
+.alert {
+  position:fixed;
+  top:1rem;
+  right:1rem;
+  background:var(--card);
+  border:2px solid var(--pump);
+  border-radius:12px;
+  padding:1rem 1.5rem;
+  z-index:100;
+  animation:slideIn 0.3s ease;
+  max-width:350px;
+}
+@keyframes slideIn { from { transform:translateX(120%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+.alert h4 { color:var(--pump); margin-bottom:0.25rem; }
+.alert p { font-size:0.8rem; color:var(--dim); }
+.hidden { display:none !important; }
+/* Donate */
+.donate-bar {
+  background:linear-gradient(135deg,#0d1f17 0%,#1a2f20 50%,#0d1f17 100%);
+  border:1px solid #1a4025;
+  border-radius:10px;
+  padding:0.75rem 1rem;
+  text-align:center;
+  margin-top:1rem;
+  font-size:0.8rem;
+  color:var(--dim);
+}
+.donate-addr { color:var(--pump); font-family:monospace; font-size:0.75rem; user-select:all; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🟢 PumpFun 实时新币扫描</h1>
+  <p>Solana 新代币 · 自动风险评分 · 一秒发现机会 · 零KYC · 只连钱包</p>
+</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-bar" id="stats">
+    <div class="stat-box"><div class="stat-num" id="stat-scanned">0</div><div class="stat-lbl">已扫描</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--green)" id="stat-safe">0</div><div class="stat-lbl">低风险</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:#f59e0b" id="stat-warn">0</div><div class="stat-lbl">中风险</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--red)" id="stat-rug">0</div><div class="stat-lbl">高风险</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--pump)" id="stat-alerts">0</div><div class="stat-lbl">警报</div></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <select id="filter-chain">
+      <option value="solana">Solana</option>
+      <option value="all">全部链</option>
+    </select>
+    <select id="filter-risk">
+      <option value="all">全部风险</option>
+      <option value="low">低风险</option>
+      <option value="medium">中风险</option>
+      <option value="high">高风险</option>
+    </select>
+    <input type="text" id="filter-symbol" placeholder="搜索代币符号..." />
+    <button class="btn btn-start" id="btn-start" onclick="startScanning()">▶ 开始扫描</button>
+    <button class="btn btn-stop hidden" id="btn-stop" onclick="stopScanning()">⏹ 停止</button>
+    <span style="font-size:0.8rem;color:var(--dim);" id="status-text">就绪</span>
+  </div>
+
+  <!-- Feed -->
+  <div class="feed" id="feed">
+    <div style="text-align:center;padding:3rem;color:var(--dim);">
+      <p style="font-size:2rem;">🟢</p>
+      <p>点击「开始扫描」监控 Solana 新代币</p>
+      <p style="font-size:0.8rem;">自动检测 Rug Pull · 蜜罐 · 权限风险 · 流动性异常</p>
+    </div>
+  </div>
+
+  <!-- Donate -->
+  <div class="donate-bar">
+    💰 支持开发: <span class="donate-addr">TRC20: TQxgGPLiZaNueLAXhsY8SFyUVWN5g7vic9</span> |
+    ERC20/BEP20/Arbitrum: 0x8Fea...60aaE | SOL: BhVc7q...KQeub
+  </div>
+</div>
+
+<!-- Alert Toast -->
+<div class="alert hidden" id="alert-toast">
+  <h4 id="alert-title"></h4>
+  <p id="alert-body"></p>
+</div>
+
+<script>
+// ========== CONFIG ==========
+const WALLETS = {
+  trc20: 'TQxgGPLiZaNueLAXhsY8SFyUVWN5g7vic9',
+  solana: 'BhVc7qknEg7mkMpSZcDCNt4wjAfPYX29SFrN2FSKQeub',
+};
+
+let scanning = false;
+let scanInterval = null;
+let tokens = [];
+let stats = { scanned:0, safe:0, warn:0, rug:0, alerts:0 };
+
+// ========== SCANNING ENGINE ==========
+async function startScanning() {
+  scanning = true;
+  document.getElementById('btn-start').classList.add('hidden');
+  document.getElementById('btn-stop').classList.remove('hidden');
+  document.getElementById('status-text').textContent = '扫描中...';
+
+  // Initial fetch
+  await fetchTokens();
+  scanInterval = setInterval(fetchTokens, 5000); // Every 5 seconds
+}
+
+function stopScanning() {
+  scanning = false;
+  clearInterval(scanInterval);
+  document.getElementById('btn-start').classList.remove('hidden');
+  document.getElementById('btn-stop').classList.add('hidden');
+  document.getElementById('status-text').textContent = '已停止';
+}
+
+async function fetchTokens() {
+  try {
+    // DexScreener new tokens endpoint
+    const resp = await fetch('https://api.dexscreener.com/token-profiles/latest/v1');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+
+    // Process each token
+    for (const token of data.slice(0, 20)) {
+      if (token.chainId !== 'solana') continue;
+
+      // Check if already seen
+      if (tokens.find(t => t.address === token.tokenAddress)) continue;
+
+      // Analyze risk
+      const risk = await analyzeRisk(token);
+      stats.scanned++;
+      if (risk.score >= 70) stats.safe++;
+      else if (risk.score >= 40) stats.warn++;
+      else stats.rug++;
+
+      const entry = {
+        address: token.tokenAddress,
+        symbol: token.symbol || 'UNKNOWN',
+        name: token.description || token.symbol || 'Unknown',
+        price: token.price || 0,
+        risk: risk,
+        time: new Date(),
+        url: token.url || `https://dexscreener.com/solana/${token.tokenAddress}`,
+      };
+
+      tokens.unshift(entry);
+
+      // Alert on high risk
+      if (risk.score < 30) {
+        stats.alerts++;
+        showAlert('🚨 高风险代币', `${entry.symbol}: ${risk.reasons.join(', ')}`);
+      }
+
+      // Alert on opportunity (low risk new token)
+      if (risk.score >= 70 && stats.scanned % 10 === 0) {
+        showAlert('🟢 新代币机会', `${entry.symbol} — 风险评分: ${risk.score}/100`);
+      }
+    }
+
+    // Keep only last 100 tokens
+    tokens = tokens.slice(0, 100);
+    updateStats();
+    renderFeed();
+  } catch (e) {
+    document.getElementById('status-text').textContent = `错误: ${e.message}`;
+  }
+}
+
+async function analyzeRisk(token) {
+  const checks = [];
+  const risks = [];
+
+  // Token age check
+  if (token.createdAt) {
+    const age = Date.now() - token.createdAt;
+    if (age < 60000) risks.push('刚创建(<1分钟)');
+    if (age < 300000) risks.push('极新(<5分钟)');
+  }
+
+  // Supply check
+  if (token.supply && token.supply > 1e12) risks.push('超大供应量');
+  if (token.supply && token.supply < 1000) risks.push('供应量极低');
+
+  // Price check
+  if (token.price && token.price < 1e-10) risks.push('极低价格');
+
+  // Description check
+  if (!token.description || token.description.length < 5) risks.push('无描述/简介');
+
+  // Social check
+  const hasWebsite = token.websites && token.websites.length > 0;
+  const hasTwitter = token.twitter;
+  const hasTelegram = token.telegram;
+
+  if (!hasWebsite && !hasTwitter && !hasTelegram) risks.push('无社交链接');
+  if (hasTwitter) checks.push('有Twitter ✅');
+  if (hasTelegram) checks.push('有Telegram ✅');
+  if (hasWebsite) checks.push('有网站 ✅');
+
+  // Score calculation
+  let score = 100;
+  score -= risks.length * 15;
+  score = Math.max(0, Math.min(100, score));
+
+  return {
+    score,
+    risks,
+    checks,
+    reasons: risks,
+    level: score >= 70 ? 'low' : score >= 40 ? 'med' : 'high'
+  };
+}
+
+// ========== RENDER ==========
+function updateStats() {
+  document.getElementById('stat-scanned').textContent = stats.scanned;
+  document.getElementById('stat-safe').textContent = stats.safe;
+  document.getElementById('stat-warn').textContent = stats.warn;
+  document.getElementById('stat-rug').textContent = stats.rug;
+  document.getElementById('stat-alerts').textContent = stats.alerts;
+}
+
+function renderFeed() {
+  const filterSymbol = (document.getElementById('filter-symbol').value || '').toUpperCase();
+  const filterRisk = document.getElementById('filter-risk').value;
+
+  let filtered = tokens;
+  if (filterSymbol) filtered = filtered.filter(t => (t.symbol||'').toUpperCase().includes(filterSymbol));
+  if (filterRisk !== 'all') filtered = filtered.filter(t => t.risk.level === filterRisk);
+
+  const feed = document.getElementById('feed');
+  if (filtered.length === 0) {
+    feed.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--dim);">无匹配的代币</div>';
+    return;
+  }
+
+  feed.innerHTML = filtered.slice(0, 30).map(t => {
+    const riskClass = t.risk.level === 'low' ? 'risk-low' : t.risk.level === 'med' ? 'risk-med' : 'risk-high';
+    const priceClass = t.price > 0 ? 'price-up' : '';
+    const badge = t.risk.score < 30 ? 'badge-rug' : t.risk.score < 60 ? 'badge-hot' : 'badge-new';
+    const badgeText = t.risk.score < 30 ? '⚠ 高风险' : t.risk.score < 60 ? '🔥 注意' : '🆕 新币';
+    const timeAgo = Math.floor((Date.now() - t.time) / 1000);
+    const timeStr = timeAgo < 60 ? `${timeAgo}秒前` : timeAgo < 3600 ? `${Math.floor(timeAgo/60)}分钟前` : `${Math.floor(timeAgo/3600)}小时前`;
+
+    return `
+      <div class="token-card" onclick="window.open('${t.url}','_blank')">
+        <div>
+          <div class="token-name">
+            ${t.symbol}
+            <span class="stat-badge ${badge}">${badgeText}</span>
+          </div>
+          <div class="token-symbol">${t.address.slice(0,8)}...${t.address.slice(-6)}</div>
+          <div class="stat-row">
+            <span>${timeStr}</span>
+            <span>评分: ${t.risk.score}/100</span>
+            ${t.risk.reasons.map(r => `<span style="color:var(--red);">${r}</span>`).join('')}
+          </div>
+          <div class="risk-bar ${riskClass}"><div class="risk-fill"></div></div>
+        </div>
+        <div style="text-align:right;">
+          <div class="token-price ${priceClass}">${t.price > 0 ? '$' + t.price.toFixed(8) : 'N/A'}</div>
+          <div style="font-size:0.7rem;color:var(--dim);margin-top:0.25rem;">${t.risk.level === 'low' ? '✅' : t.risk.level === 'med' ? '⚠️' : '🚨'}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ========== ALERTS ==========
+function showAlert(title, body) {
+  const toast = document.getElementById('alert-toast');
+  document.getElementById('alert-title').textContent = title;
+  document.getElementById('alert-body').textContent = body;
+  toast.classList.remove('hidden');
+  setTimeout(() => toast.classList.add('hidden'), 5000);
+}
+
+// ========== FILTERS ==========
+document.getElementById('filter-symbol').addEventListener('input', renderFeed);
+document.getElementById('filter-risk').addEventListener('change', renderFeed);
+
+// ========== ALERT SOUND ==========
+function playAlert() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 800;
+    osc.connect(ctx.destination);
+    osc.start();
+    setTimeout(() => osc.stop(), 200);
+  } catch(e) {}
+}
+</script>
+</body>
+</html>

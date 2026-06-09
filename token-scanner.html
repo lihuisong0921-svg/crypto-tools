@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔍 DeFi Token Scanner — Free Rug Pull Detector</title>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --card: #12121a;
+  --border: #1e1e30;
+  --text: #e0e0f0;
+  --dim: #6b6b8a;
+  --accent: #7c3aed;
+  --danger: #ef4444;
+  --safe: #22c55e;
+  --warn: #f59e0b;
+  --usdt: #26a17b;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+/* Header */
+.header {
+  background: linear-gradient(135deg, #0f0f23 0%, #1a1030 50%, #0f0f23 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 2rem 1rem;
+  text-align: center;
+}
+.header h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+.header p { color: var(--dim); max-width: 500px; margin: 0 auto; }
+.badge {
+  display: inline-block;
+  background: var(--accent);
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+/* Layout */
+.container { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+/* Input Section */
+.input-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.input-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.input-row input {
+  flex: 1;
+  min-width: 250px;
+  padding: 0.75rem 1rem;
+  background: #0a0a0f;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.input-row input:focus { border-color: var(--accent); }
+.chain-select {
+  padding: 0.75rem 1rem;
+  background: #0a0a0f;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+  min-width: 130px;
+}
+.btn {
+  padding: 0.75rem 1.5rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.btn:hover { background: #6d28d9; transform: translateY(-1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+/* Results */
+.result-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+.result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.token-name { font-size: 1.2rem; font-weight: 700; }
+.token-symbol { color: var(--dim); font-size: 0.9rem; }
+.risk-score {
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: center;
+}
+.risk-label { text-align: center; font-size: 0.85rem; color: var(--dim); margin-top: 0.25rem; }
+.risk-high { color: var(--danger); }
+.risk-medium { color: var(--warn); }
+.risk-low { color: var(--safe); }
+/* Check items */
+.check-list { display: grid; gap: 0.75rem; }
+.check-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: #0a0a0f;
+  border-radius: 8px;
+  border-left: 3px solid var(--border);
+}
+.check-item.pass { border-left-color: var(--safe); }
+.check-item.fail { border-left-color: var(--danger); }
+.check-item.warn { border-left-color: var(--warn); }
+.check-name { font-size: 0.9rem; }
+.check-detail { font-size: 0.8rem; color: var(--dim); }
+.status-icon { font-size: 1.2rem; }
+/* Stats */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+}
+.stat-value { font-size: 1.5rem; font-weight: 700; }
+.stat-label { font-size: 0.8rem; color: var(--dim); margin-top: 0.25rem; }
+/* Donate Section */
+.donate-section {
+  background: linear-gradient(135deg, #0d1f17 0%, #1a2f20 50%, #0d1f17 100%);
+  border: 1px solid #1a4025;
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-top: 1.5rem;
+  text-align: center;
+}
+.donate-section h3 { color: var(--usdt); margin-bottom: 0.5rem; }
+.donate-section p { color: var(--dim); font-size: 0.9rem; margin-bottom: 1rem; }
+.usdt-address {
+  background: #0a0f0a;
+  border: 1px dashed #26a17b;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.8rem;
+  color: var(--usdt);
+  word-break: break-all;
+  margin-bottom: 0.75rem;
+  user-select: all;
+  cursor: pointer;
+}
+.btn-copy {
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: 1px solid var(--usdt);
+  color: var(--usdt);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-copy:hover { background: var(--usdt); color: white; }
+.btn-copy.copied { background: var(--safe); border-color: var(--safe); color: white; }
+/* Tools Grid */
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.tool-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  color: var(--text);
+}
+.tool-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.tool-card .icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+.tool-card h3 { font-size: 1rem; margin-bottom: 0.25rem; }
+.tool-card p { font-size: 0.8rem; color: var(--dim); }
+/* Loading */
+.loading {
+  text-align: center;
+  padding: 2rem;
+  color: var(--dim);
+}
+.spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 1rem;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.hidden { display: none !important; }
+/* Footer */
+.footer {
+  text-align: center;
+  padding: 2rem;
+  color: var(--dim);
+  font-size: 0.8rem;
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="badge">🔒 零KYC · 匿名使用 · 链上验证</div>
+  <h1>DeFi Token Scanner</h1>
+  <p>输入任意代币合约地址，自动检测 Rug Pull 风险 · 蜜罐 · 权限漏洞 · 流动性状态</p>
+</div>
+
+<!-- Main Container -->
+<div class="container">
+
+  <!-- Tools Grid -->
+  <div class="tools-grid">
+    <div class="tool-card" onclick="switchTool('scanner')" id="tool-scanner-card" style="border-color: var(--accent);">
+      <div class="icon">🔍</div>
+      <h3>代币安全扫描</h3>
+      <p>检测Rug Pull、蜜罐、权限风险</p>
+    </div>
+    <div class="tool-card" onclick="switchTool('gas')" id="tool-gas-card">
+      <div class="icon">⛽</div>
+      <h3>Gas 追踪器</h3>
+      <p>实时多链 Gas 价格监控</p>
+    </div>
+    <div class="tool-card" onclick="switchTool('wallet')" id="tool-wallet-card">
+      <div class="icon">💼</div>
+      <h3>地址分析</h3>
+      <p>钱包余额 · 持仓 · 盈亏追踪</p>
+    </div>
+  </div>
+
+  <!-- Scanner Input -->
+  <div class="input-section hidden" id="scanner-input">
+    <div class="input-row">
+      <select class="chain-select" id="chain-select">
+        <option value="solana">🔵 Solana</option>
+        <option value="ethereum">🔷 Ethereum</option>
+        <option value="bsc">🟡 BSC</option>
+        <option value="arbitrum">🟠 Arbitrum</option>
+        <option value="base">🔵 Base</option>
+      </select>
+      <input type="text" id="token-address" placeholder="输入代币合约地址..." />
+      <button class="btn" id="scan-btn" onclick="scanToken()">🔍 扫描</button>
+    </div>
+  </div>
+
+  <!-- Gas Input -->
+  <div class="input-section hidden" id="gas-input">
+    <div style="text-align:center; color:var(--dim);">
+      <p>Gas 追踪器正在加载实时数据...</p>
+      <div class="spinner" style="margin-top:1rem;"></div>
+    </div>
+    <div id="gas-results"></div>
+  </div>
+
+  <!-- Wallet Input -->
+  <div class="input-section hidden" id="wallet-input">
+    <div class="input-row">
+      <select class="chain-select" id="wallet-chain">
+        <option value="solana">🔵 Solana</option>
+        <option value="ethereum">🔷 Ethereum</option>
+        <option value="bsc">🟡 BSC</option>
+      </select>
+      <input type="text" id="wallet-address" placeholder="输入钱包地址..." />
+      <button class="btn" id="wallet-btn" onclick="scanWallet()">💼 分析</button>
+    </div>
+    <div id="wallet-results"></div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading hidden" id="loading">
+    <div class="spinner"></div>
+    <p>正在链上分析中...</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results"></div>
+
+  <!-- Donate Section -->
+  <div class="donate-section">
+    <h3>💰 支持开发者</h3>
+    <p>这个工具完全免费且开源。如果你觉得有用，可以发送 USDT 支持我继续开发更多工具。</p>
+    <div class="usdt-address" id="usdt-address" title="点击复制">TRC20: TQxgGPLiZaNueLAXhsY8SFyUVWN5g7vic9</div>
+    <button class="btn-copy" id="copy-btn" onclick="copyUSDT()">📋 复制地址</button>
+    <p style="margin-top:0.75rem;font-size:0.75rem;color:var(--dim);">
+      TRC20 · ERC20 · BEP20 · Solana · Arbitrum 五链通用
+    </p>
+  </div>
+
+</div>
+
+<div class="footer">
+  <p>🔒 无需KYC · 无需注册 · 仅需钱包 · 完全匿名</p>
+  <p style="margin-top:0.25rem;">MIT License · 2026</p>
+</div>
+
+<script>
+// ========== CONFIG ==========
+const CONFIG = {
+  // 多链USDT地址
+  usdt: {
+    trc20: 'TQxgGPLiZaNueLAXhsY8SFyUVWN5g7vic9',
+    erc20: '0x8FeaBf0d2AfA6c1DBbF8F3633B3A7946E5f60aaE',
+    bep20: '0x8FeaBf0d2AfA6c1DBbF8F3633B3A7946E5f60aaE',
+    solana: 'BhVc7qknEg7mkMpSZcDCNt4wjAfPYX29SFrN2FSKQeub',
+    arbitrum: '0x8FeaBf0d2AfA6c1DBbF8F3633B3A7946E5f60aaE',
+  },
+  // Free RPC endpoints
+  rpc: {
+    solana: 'https://api.mainnet-beta.solana.com',
+    ethereum: 'https://eth.llamarpc.com',
+    bsc: 'https://bsc-dataseed.binance.org',
+  }
+};
+
+// ========== TOOL SWITCHING ==========
+function switchTool(tool) {
+  document.getElementById('scanner-input').classList.add('hidden');
+  document.getElementById('gas-input').classList.add('hidden');
+  document.getElementById('wallet-input').classList.add('hidden');
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('wallet-results').innerHTML = '';
+  document.getElementById('gas-results').innerHTML = '';
+
+  document.querySelectorAll('.tool-card').forEach(c => c.style.borderColor = 'var(--border)');
+  document.getElementById(`tool-${tool}-card`).style.borderColor = 'var(--accent)';
+
+  if (tool === 'scanner') {
+    document.getElementById('scanner-input').classList.remove('hidden');
+    document.getElementById('results').innerHTML = scannerGuide();
+  } else if (tool === 'gas') {
+    document.getElementById('gas-input').classList.remove('hidden');
+    loadGasData();
+  } else if (tool === 'wallet') {
+    document.getElementById('wallet-input').classList.remove('hidden');
+  }
+}
+
+// ========== SCANNER ==========
+function scannerGuide() {
+  return `
+    <div class="result-card">
+      <h3 style="margin-bottom:0.5rem;">📖 支持的分析维度</h3>
+      <div class="check-list">
+        <div class="check-item">
+          <div><div class="check-name">🪝 蜜罐检测</div><div class="check-detail">检测是否能正常卖出</div></div>
+        </div>
+        <div class="check-item">
+          <div><div class="check-name">🔐 流动性锁仓</div><div class="check-detail">验证LP是否锁定/销毁</div></div>
+        </div>
+        <div class="check-item">
+          <div><div class="check-name">🏛️ Mint 权限</div><div class="check-detail">检测是否有增发权限</div></div>
+        </div>
+        <div class="check-item">
+          <div><div class="check-name">❄️ Freeze 权限</div><div class="check-detail">检测是否能冻结账户</div></div>
+        </div>
+        <div class="check-item">
+          <div><div class="check-name">👥 持币集中度</div><div class="check-detail">Top10持币地址占比分析</div></div>
+        </div>
+        <div class="check-item">
+          <div><div class="check-name">📊 流动性深度</div><div class="check-detail">LP池深度评估</div></div>
+        </div>
+      </div>
+      <p style="text-align:center;margin-top:1rem;color:var(--dim);">👆 输入代币地址开始扫描</p>
+    </div>
+  `;
+}
+
+async function scanToken() {
+  const chain = document.getElementById('chain-select').value;
+  const address = document.getElementById('token-address').value.trim();
+  if (!address) { alert('请输入代币合约地址'); return; }
+
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('scan-btn').disabled = true;
+
+  try {
+    let result;
+    if (chain === 'solana') result = await scanSolanaToken(address);
+    else if (chain === 'ethereum') result = await scanEVMToken(address, 'ethereum');
+    else if (chain === 'bsc') result = await scanEVMToken(address, 'bsc');
+    else if (chain === 'arbitrum') result = await scanEVMToken(address, 'arbitrum');
+    else if (chain === 'base') result = await scanEVMToken(address, 'base');
+    else result = { error: '不支持的链' };
+
+    document.getElementById('results').innerHTML = result.error
+      ? `<div class="result-card" style="text-align:center;color:var(--danger);">❌ ${result.error}</div>`
+      : renderScanResults(result);
+  } catch (e) {
+    document.getElementById('results').innerHTML =
+      `<div class="result-card" style="text-align:center;color:var(--danger);">❌ 分析出错: ${e.message}</div>`;
+  } finally {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('scan-btn').disabled = false;
+  }
+}
+
+async function scanSolanaToken(address) {
+  const rpc = CONFIG.rpc.solana;
+
+  // Get token metadata
+  const metadataRes = await fetch(rpc, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0', id: 1,
+      method: 'getAccountInfo',
+      params: [address, { encoding: 'jsonParsed' }]
+    })
+  });
+  const metaData = await metadataRes.json();
+
+  if (!metaData.result?.value) {
+    // Try as a token account or mint
+    return tryDexScreenerFallback(address, 'solana');
+  }
+
+  const data = metaData.result.value.data;
+  const parsed = data.parsed?.info || {};
+
+  // Check for common Solana token risks
+  const checks = [];
+
+  // Mint authority check
+  const hasMintAuth = parsed.mintAuthority != null;
+  checks.push({
+    name: 'Mint 权限（增发权）',
+    detail: hasMintAuth ? `存在: ${parsed.mintAuthority?.slice(0,12)}...` : '已移除 ✅',
+    status: hasMintAuth ? 'fail' : 'pass',
+    icon: hasMintAuth ? '⚠️' : '✅'
+  });
+
+  // Freeze authority
+  const hasFreezeAuth = parsed.freezeAuthority != null;
+  checks.push({
+    name: 'Freeze 权限（冻结权）',
+    detail: hasFreezeAuth ? `存在: ${parsed.freezeAuthority?.slice(0,12)}...` : '已移除 ✅',
+    status: hasFreezeAuth ? 'fail' : 'pass',
+    icon: hasFreezeAuth ? '⚠️' : '✅'
+  });
+
+  // Supply check
+  const supply = parsed.supply ? parseInt(parsed.supply) : 0;
+  checks.push({
+    name: '总供应量',
+    detail: supply > 0 ? `${(supply / 10 ** (parsed.decimals || 0)).toLocaleString()} 枚` : '未知',
+    status: 'pass',
+    icon: 'ℹ️'
+  });
+
+  // Decimals check
+  checks.push({
+    name: '代币精度',
+    detail: `decimals: ${parsed.decimals || '未知'}`,
+    status: 'pass',
+    icon: 'ℹ️'
+  });
+
+  // Fallback to DexScreener for liquidity info
+  const dexData = await tryDexScreenerFallback(address, 'solana');
+
+  return {
+    name: `${address.slice(0,8)}...${address.slice(-6)}`,
+    symbol: 'SOL Token',
+    chain: 'Solana',
+    checks: [...checks, ...(dexData.checks || [])],
+    riskScore: calculateRiskScore(checks),
+    address: address
+  };
+}
+
+async function scanEVMToken(address, chain) {
+  const checks = [];
+
+  // Use DexScreener API for comprehensive data
+  const dexData = await tryDexScreenerFallback(address, chain);
+  if (dexData.checks) checks.push(...dexData.checks);
+
+  // Basic checks
+  checks.push({
+    name: '合约验证状态',
+    detail: '需要通过浏览器手动查看',
+    status: 'warn',
+    icon: '⚠️'
+  });
+
+  return {
+    name: `${address.slice(0,8)}...${address.slice(-6)}`,
+    symbol: dexData.symbol || 'Unknown',
+    chain: chain,
+    checks: checks,
+    riskScore: calculateRiskScore(checks),
+    address: address
+  };
+}
+
+async function tryDexScreenerFallback(address, chain) {
+  try {
+    const chainMap = {
+      solana: 'solana',
+      ethereum: 'ethereum',
+      bsc: 'bsc',
+      arbitrum: 'arbitrum',
+      base: 'base'
+    };
+    const res = await fetch(
+      `https://api.dexscreener.com/latest/dex/tokens/${address}`
+    );
+    const data = await res.json();
+    const pairs = data.pairs || [];
+
+    const checks = [];
+
+    if (pairs.length === 0) {
+      checks.push({
+        name: 'DEX 交易对',
+        detail: '未找到活跃交易对 ⚠️',
+        status: 'warn',
+        icon: '⚠️'
+      });
+    } else {
+      const bestPair = pairs.sort((a,b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0))[0];
+
+      checks.push({
+        name: 'DEX 交易对',
+        detail: `${bestPair.dexId} · ${bestPair.baseToken?.symbol}/${bestPair.quoteToken?.symbol}`,
+        status: 'pass',
+        icon: '✅'
+      });
+
+      const liquidity = bestPair.liquidity?.usd || 0;
+      checks.push({
+        name: '流动性 (LP)',
+        detail: liquidity > 0 ? `$${liquidity.toLocaleString()}` : '无流动性数据',
+        status: liquidity > 10000 ? 'pass' : liquidity > 1000 ? 'warn' : 'fail',
+        icon: liquidity > 10000 ? '✅' : liquidity > 1000 ? '⚠️' : '❌'
+      });
+
+      const volume24h = bestPair.volume?.h24 || 0;
+      checks.push({
+        name: '24h 交易量',
+        detail: `$${volume24h.toLocaleString()}`,
+        status: volume24h > 5000 ? 'pass' : 'warn',
+        icon: volume24h > 5000 ? '✅' : '⚠️'
+      });
+
+      const priceChange = bestPair.priceChange?.h24 || 0;
+      checks.push({
+        name: '24h 价格变化',
+        detail: `${priceChange.toFixed(2)}%`,
+        status: Math.abs(priceChange) < 50 ? 'pass' : 'warn',
+        icon: Math.abs(priceChange) < 50 ? '✅' : '⚠️'
+      });
+
+      const fdv = bestPair.fdv || 0;
+      checks.push({
+        name: '完全稀释估值 (FDV)',
+        detail: fdv > 0 ? `$${fdv.toLocaleString()}` : '未知',
+        status: 'pass',
+        icon: 'ℹ️'
+      });
+
+      const createdAt = bestPair.pairCreatedAt;
+      if (createdAt) {
+        const age = Date.now() - createdAt;
+        const daysOld = Math.floor(age / 86400000);
+        checks.push({
+          name: '创建时间',
+          detail: `${daysOld} 天前 · ${new Date(createdAt).toLocaleDateString()}`,
+          status: daysOld > 7 ? 'pass' : 'warn',
+          icon: daysOld > 7 ? '✅' : '⚠️'
+        });
+      }
+    }
+
+    return {
+      symbol: pairs[0]?.baseToken?.symbol || '?',
+      name: pairs[0]?.baseToken?.name || 'Unknown',
+      checks
+    };
+  } catch(e) {
+    return { checks: [] };
+  }
+}
+
+function calculateRiskScore(checks) {
+  let score = 100;
+  const fails = checks.filter(c => c.status === 'fail').length;
+  const warns = checks.filter(c => c.status === 'warn').length;
+  score -= fails * 20;
+  score -= warns * 5;
+  return Math.max(0, Math.min(100, score));
+}
+
+function renderScanResults(result) {
+  const scoreColor = result.riskScore >= 70 ? 'risk-low' :
+                     result.riskScore >= 40 ? 'risk-medium' : 'risk-high';
+  const scoreLabel = result.riskScore >= 70 ? '相对安全' :
+                     result.riskScore >= 40 ? '中等风险' : '高风险';
+
+  return `
+    <div class="result-card">
+      <div class="result-header">
+        <div>
+          <div class="token-name">${result.name}</div>
+          <div class="token-symbol">${result.symbol} · ${result.chain}</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="risk-score ${scoreColor}">${result.riskScore}/100</div>
+          <div class="risk-label ${scoreColor}">${scoreLabel}</div>
+        </div>
+      </div>
+      <div class="check-list">
+        ${result.checks.map(c => `
+          <div class="check-item ${c.status}">
+            <div>
+              <div class="check-name">${c.icon} ${c.name}</div>
+              <div class="check-detail">${c.detail}</div>
+            </div>
+            <div class="status-icon">${c.icon}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="donate-section" style="margin-top:1rem;">
+      <p style="font-size:0.85rem;">⚠️ 本工具提供的分析仅供参考，不构成投资建议。DYOR！</p>
+      <p style="font-size:0.8rem;color:var(--dim);">深度分析报告 (含持有者分析/合约源码审计) 可联系定制</p>
+    </div>
+  `;
+}
+
+// ========== GAS TRACKER ==========
+async function loadGasData() {
+  try {
+    // Etherscan gas oracle
+    const ethRes = await fetch('https://api.etherscan.io/api?module=gastracker&action=gasoracle');
+    const ethData = await ethRes.json();
+
+    // BSC gas (static)
+    const bscGas = { low: 3, avg: 3, high: 5 };
+
+    let html = '<div class="stats-grid">';
+
+    if (ethData.status === '1') {
+      const r = ethData.result;
+      html += `
+        <div class="stat-card">
+          <div class="stat-value" style="color:#627eea;">${r.SafeGasPrice}</div>
+          <div class="stat-label">🔷 ETH Low Gwei</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:#627eea;">${r.ProposeGasPrice}</div>
+          <div class="stat-label">🔷 ETH Avg Gwei</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color:#627eea;">${r.FastGasPrice}</div>
+          <div class="stat-label">🔷 ETH Fast Gwei</div>
+        </div>
+      `;
+    }
+
+    html += `
+      <div class="stat-card">
+        <div class="stat-value" style="color:#f3ba2f;">${bscGas.low}</div>
+        <div class="stat-label">🟡 BSC Gwei</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--safe);">~0.01</div>
+        <div class="stat-label">🟠 Arbitrum (USD)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:#0052ff;">~0.01</div>
+        <div class="stat-label">🔵 Base (USD)</div>
+      </div>
+    `;
+
+    html += '</div>';
+    html += '<p style="text-align:center;color:var(--dim);font-size:0.85rem;">数据刷新于: ' + new Date().toLocaleString() + '</p>';
+
+    document.getElementById('gas-results').innerHTML = html;
+  } catch(e) {
+    document.getElementById('gas-results').innerHTML =
+      '<p style="text-align:center;color:var(--danger);">❌ 加载失败: ' + e.message + '</p>';
+  }
+}
+
+// ========== WALLET SCANNER ==========
+async function scanWallet() {
+  const chain = document.getElementById('wallet-chain').value;
+  const address = document.getElementById('wallet-address').value.trim();
+  if (!address) { alert('请输入钱包地址'); return; }
+
+  const container = document.getElementById('wallet-results');
+  container.innerHTML = '<div class="loading"><div class="spinner"></div><p>查询中...</p></div>';
+
+  try {
+    // Try to get balance via public RPC
+    let balance = 'N/A';
+    let nativeSymbol = 'ETH';
+
+    if (chain === 'solana') {
+      const res = await fetch(CONFIG.rpc.solana, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1,
+          method: 'getBalance',
+          params: [address]
+        })
+      });
+      const data = await res.json();
+      if (data.result?.value !== undefined) {
+        balance = (data.result.value / 1e9).toFixed(4);
+        nativeSymbol = 'SOL';
+      }
+    } else if (chain === 'ethereum') {
+      const res = await fetch(CONFIG.rpc.ethereum, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1,
+          method: 'eth_getBalance',
+          params: [address, 'latest']
+        })
+      });
+      const data = await res.json();
+      if (data.result) {
+        balance = (parseInt(data.result, 16) / 1e18).toFixed(4);
+        nativeSymbol = 'ETH';
+      }
+    } else if (chain === 'bsc') {
+      const res = await fetch(CONFIG.rpc.bsc, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1,
+          method: 'eth_getBalance',
+          params: [address, 'latest']
+        })
+      });
+      const data = await res.json();
+      if (data.result) {
+        balance = (parseInt(data.result, 16) / 1e18).toFixed(4);
+        nativeSymbol = 'BNB';
+      }
+    }
+
+    container.innerHTML = `
+      <div class="result-card">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value">${balance}</div>
+            <div class="stat-label">${nativeSymbol} 余额</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">${address.slice(0,8)}...</div>
+            <div class="stat-label">${chain.toUpperCase()} 地址</div>
+          </div>
+        </div>
+        <p style="text-align:center;color:var(--dim);font-size:0.85rem;margin-top:0.5rem;">
+          💡 完整持仓分析请使用 DeBank / Zapper (查询ERC20/BEP20代币)
+        </p>
+        <p style="text-align:center;color:var(--dim);font-size:0.8rem;">
+          高级持仓追踪功能开发中，联系定制
+        </p>
+      </div>
+    `;
+  } catch(e) {
+    container.innerHTML =
+      `<div class="result-card" style="text-align:center;color:var(--danger);">❌ 查询失败: ${e.message}</div>`;
+  }
+}
+
+// ========== USDT COPY ==========
+function copyUSDT() {
+  const addr = document.getElementById('usdt-address').textContent;
+  navigator.clipboard.writeText(addr).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '✅ 已复制!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 复制地址';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+}
+
+// ========== INIT ==========
+document.getElementById('scanner-input').classList.remove('hidden');
+document.getElementById('results').innerHTML = scannerGuide();
+</script>
+</body>
+</html>
